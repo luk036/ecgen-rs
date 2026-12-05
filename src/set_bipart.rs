@@ -66,6 +66,26 @@ pub const fn stirling2nd2(n: usize) -> usize {
     }
 }
 
+/// Compute the Stirling number of the second kind `S(N, 2)` using const
+/// generics.
+///
+/// This is the Rust equivalent of the C++ `Stirling2nd2<N>()` template: the
+/// argument is a compile-time constant, so the result is evaluated during
+/// compilation.
+///
+/// # Examples
+///
+/// ```
+/// use ecgen::set_bipart::stirling2nd2_n;
+///
+/// const S: usize = stirling2nd2_n::<5>();
+/// assert_eq!(S, 15);
+/// ```
+#[inline]
+pub const fn stirling2nd2_n<const N: usize>() -> usize {
+    stirling2nd2(N)
+}
+
 /// The `set_bipart_gen` function generates a sequence of numbers representing moves between two blocks.
 ///
 /// The total number of bipartitions of $n$ elements is:
@@ -246,5 +266,13 @@ mod tests {
             cnt += 1;
         }
         assert_eq!(cnt, stirling2nd2(N));
+    }
+
+    #[test]
+    fn test_stirling2nd2_const_generic() {
+        const S: usize = stirling2nd2_n::<5>();
+        assert_eq!(S, 15);
+        assert_eq!(stirling2nd2_n::<0>(), 1);
+        assert_eq!(stirling2nd2_n::<2>(), 1);
     }
 }

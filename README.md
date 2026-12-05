@@ -53,6 +53,17 @@ while let Some(comb) = gen.next() {
 // Output: [0, 1], [1, 2], [0, 2], [2, 3], [1, 3], [3, 4], [2, 4], [1, 4]
 ```
 
+### Generate Combinations of a Collection
+
+```rust
+use ecgen_rs::combin::emk;
+
+// Yield every 3-combination of the supplied collection
+for items in emk(5, 3, vec!['A', 'B', 'C', 'D', 'E']) {
+    println!("{:?}", items);
+}
+```
+
 ### Generate Permutations
 
 ```rust
@@ -114,6 +125,9 @@ The library is organized into modules:
 - `gray_code` - Gray code generators
 - `set_partition` - Set partition generators and Stirling numbers
 - `set_bipart` - Specialized bipartition generators
+- `combin_old` - Legacy combination generators
+- `perm_old` - Legacy list-based permutation generator
+- `set_partition_old` - Legacy set partition generator
 - `logging` - Optional logging support
 
 ## 🧪 Testing

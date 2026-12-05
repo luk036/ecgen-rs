@@ -27,15 +27,18 @@ pub mod combin;
 pub mod combin_old;
 pub mod gray_code;
 pub mod perm;
+pub mod perm_old;
 pub mod set_bipart;
 pub mod set_partition;
 pub mod set_partition_old;
 
-pub use crate::combin::{comb, emk_comb_gen};
-pub use crate::gray_code::brgc_gen;
-pub use crate::perm::{ehr_gen, factorial, sjt2, sjt_gen};
-pub use crate::set_bipart::{set_bipart_gen, stirling2nd2};
-pub use crate::set_partition::{set_partition_gen, stirling2nd};
+pub use crate::combin::{comb, combination, emk, emk_comb_gen};
+pub use crate::combin_old::{emk_gen, emk_neg};
+pub use crate::gray_code::{brgc, brgc_bool, brgc_gen, brgc_with};
+pub use crate::perm::{ehr_gen, factorial, factorial_n, sjt, sjt2, sjt_gen};
+pub use crate::set_bipart::{set_bipart_gen, stirling2nd2, stirling2nd2_n};
+pub use crate::set_partition::{set_partition_gen, stirling2nd, stirling2nd_n};
+pub use crate::set_partition_old::set_partition_gen_old;
 
 #[cfg(test)]
 mod tests {

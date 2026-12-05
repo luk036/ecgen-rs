@@ -5,7 +5,10 @@
 //!
 //! ## Key Functions
 //!
-//! - [`brgc_gen`] - Generate binary reflected Gray code sequence
+//! - [`brgc_gen`] - Generate binary reflected Gray code sequence as bit flips
+//! - [`brgc`] - Generate the full Gray code sequence as integer bitstrings
+//! - [`brgc_bool`] - Generate the full Gray code sequence as boolean bitstrings
+//! - [`brgc_with`] - Generate the full Gray code sequence with custom bit values
 //!
 //! ## Algorithm
 //!
@@ -87,6 +90,95 @@ pub fn brgc_gen(n: usize) -> GenBoxed<usize> {
     })
 }
 
+/// Generate the full binary reflected Gray code sequence.
+///
+/// This is the Rust equivalent of the C++ `brgc<Container>(n)` template. The
+/// sequence starts with `n` zeros and yields a complete bitstring after every
+/// bit flip reported by [`brgc_gen`]. All `2^n` bitstrings are produced.
+///
+/// The bitstrings use `usize` values (0 and 1), mirroring the crate's index
+/// type. Use [`brgc_bool`] for boolean bitstrings or [`brgc_with`] to choose
+/// arbitrary bit values.
+///
+/// Arguments:
+///
+/// * `n`: The length of each bitstring.
+///
+/// # Examples
+///
+/// ```
+/// use ecgen::gray_code::brgc;
+///
+/// let sequence: Vec<_> = brgc(2).into_iter().collect();
+/// assert_eq!(
+///     sequence,
+///     vec![vec![0, 0], vec![1, 0], vec![1, 1], vec![0, 1]]
+/// );
+/// ```
+#[inline]
+pub fn brgc(n: usize) -> GenBoxed<Vec<usize>> {
+    brgc_with(n, 0usize, 1usize)
+}
+
+/// Generate the full binary reflected Gray code sequence as boolean bitstrings.
+///
+/// The sequence starts with `n` `false` values and yields a complete bitstring
+/// after every bit flip reported by [`brgc_gen`].
+///
+/// Arguments:
+///
+/// * `n`: The length of each bitstring.
+///
+/// # Examples
+///
+/// ```
+/// use ecgen::gray_code::brgc_bool;
+///
+/// let sequence: Vec<_> = brgc_bool(1).into_iter().collect();
+/// assert_eq!(sequence, vec![vec![false], vec![true]]);
+/// ```
+#[inline]
+pub fn brgc_bool(n: usize) -> GenBoxed<Vec<bool>> {
+    brgc_with(n, false, true)
+}
+
+/// Generate the full binary reflected Gray code sequence with custom bit values.
+///
+/// The sequence starts with `n` copies of `zero` and toggles one position at a
+/// time between `zero` and `one`, following the flip order from [`brgc_gen`].
+///
+/// Arguments:
+///
+/// * `n`: The length of each bitstring.
+/// * `zero`: The value representing a cleared bit.
+/// * `one`: The value representing a set bit.
+///
+/// # Examples
+///
+/// ```
+/// use ecgen::gray_code::brgc_with;
+///
+/// let sequence: Vec<_> = brgc_with(1, '0', '1').into_iter().collect();
+/// assert_eq!(sequence, vec![vec!['0'], vec!['1']]);
+/// ```
+pub fn brgc_with<T: Clone + Send + 'static>(n: usize, zero: T, one: T) -> GenBoxed<Vec<T>> {
+    Gen::new_boxed(|co| async move {
+        let mut bits = vec![false; n];
+
+        co.yield_(render_bits(&bits, &zero, &one)).await;
+        for idx in brgc_gen(n) {
+            bits[idx] = !bits[idx];
+            co.yield_(render_bits(&bits, &zero, &one)).await;
+        }
+    })
+}
+
+fn render_bits<T: Clone>(bits: &[bool], zero: &T, one: &T) -> Vec<T> {
+    bits.iter()
+        .map(|&b| if b { one.clone() } else { zero.clone() })
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -98,5 +190,58 @@ mod tests {
             cnt += 1;
         }
         assert_eq!(cnt, 8);
+    }
+
+    #[test]
+    fn test_brgc_n_zero() {
+        let sequence: Vec<_> = brgc(0).into_iter().collect();
+        assert_eq!(sequence, vec![Vec::<usize>::new()]);
+    }
+
+    #[test]
+    fn test_brgc_n_one() {
+        let sequence: Vec<_> = brgc(1).into_iter().collect();
+        assert_eq!(sequence, vec![vec![0], vec![1]]);
+    }
+
+    #[test]
+    fn test_brgc_n_three_sequence() {
+        let sequence: Vec<_> = brgc(3).into_iter().collect();
+        assert_eq!(
+            sequence,
+            vec![
+                vec![0, 0, 0],
+                vec![1, 0, 0],
+                vec![1, 1, 0],
+                vec![0, 1, 0],
+                vec![0, 1, 1],
+                vec![1, 1, 1],
+                vec![1, 0, 1],
+                vec![0, 0, 1],
+            ]
+        );
+    }
+
+    #[test]
+    fn test_brgc_bool_sequence() {
+        let sequence: Vec<_> = brgc_bool(2).into_iter().collect();
+        assert_eq!(
+            sequence,
+            vec![
+                vec![false, false],
+                vec![true, false],
+                vec![true, true],
+                vec![false, true],
+            ]
+        );
+    }
+
+    #[test]
+    fn test_brgc_with_custom_values() {
+        let sequence: Vec<_> = brgc_with(2, 0u8, 1u8).into_iter().collect();
+        assert_eq!(
+            sequence,
+            vec![vec![0, 0], vec![1, 0], vec![1, 1], vec![0, 1]]
+        );
     }
 }

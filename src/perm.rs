@@ -59,6 +59,25 @@ pub const fn factorial(n: usize) -> usize {
     }
 }
 
+/// Compute `N!` using const generics.
+///
+/// This is the Rust equivalent of the C++ `Factorial<N>()` template: the
+/// argument is a compile-time constant, so the result is evaluated during
+/// compilation.
+///
+/// # Examples
+///
+/// ```
+/// use ecgen::perm::factorial_n;
+///
+/// const F: usize = factorial_n::<5>();
+/// assert_eq!(F, 120);
+/// ```
+#[inline]
+pub const fn factorial_n<const N: usize>() -> usize {
+    factorial(N)
+}
+
 /// Generate all permutations by adjacent transposition
 ///
 /// The Steinhaus-Johnson-Trotter algorithm generates all $n!$ permutations by adjacent transpositions,
@@ -120,6 +139,55 @@ pub fn sjt_gen(n: usize) -> GenBoxed<usize> {
                     even = true;
                 }
             }
+        }
+    })
+}
+
+/// Generate all permutations of a concrete collection using the
+/// Steinhaus-Johnson-Trotter algorithm.
+///
+/// This is the Rust equivalent of the C++ `sjt(perm)` template. The initial
+/// permutation is yielded first, then the collection is permuted in place by
+/// adjacent transpositions and a snapshot is yielded after each step.
+///
+/// Arguments:
+///
+/// * `perm`: The initial permutation. For `n >= 2` exactly `n!` permutations
+///   are produced.
+///
+/// # Examples
+///
+/// ```
+/// use ecgen::perm::sjt;
+///
+/// let perms: Vec<_> = sjt(vec![1, 2, 3]).into_iter().collect();
+/// assert_eq!(
+///     perms,
+///     vec![
+///         vec![1, 2, 3],
+///         vec![1, 3, 2],
+///         vec![3, 1, 2],
+///         vec![3, 2, 1],
+///         vec![2, 3, 1],
+///         vec![2, 1, 3],
+///     ]
+/// );
+/// ```
+pub fn sjt<T, C>(perm: C) -> GenBoxed<Vec<T>>
+where
+    T: Clone + Send + 'static,
+    C: Into<Vec<T>>,
+{
+    let mut perm = perm.into();
+    Gen::new_boxed(|co| async move {
+        let n = perm.len();
+        if n < 2 {
+            co.yield_(perm).await;
+            return;
+        }
+        for idx in sjt_gen(n) {
+            co.yield_(perm.clone()).await;
+            perm.swap(idx, idx + 1);
         }
     })
 }
@@ -251,6 +319,47 @@ mod tests {
             cnt += 1;
         }
         assert_eq!(cnt, factorial(4));
+    }
+
+    #[test]
+    fn test_factorial_const_generic() {
+        const F: usize = factorial_n::<5>();
+        assert_eq!(F, 120);
+        assert_eq!(factorial_n::<0>(), 1);
+        assert_eq!(factorial_n::<1>(), 1);
+    }
+
+    #[test]
+    fn test_sjt_sequence() {
+        let perms: Vec<_> = sjt(vec![1, 2, 3]).into_iter().collect();
+        assert_eq!(
+            perms,
+            vec![
+                vec![1, 2, 3],
+                vec![1, 3, 2],
+                vec![3, 1, 2],
+                vec![3, 2, 1],
+                vec![2, 3, 1],
+                vec![2, 1, 3],
+            ]
+        );
+    }
+
+    #[test]
+    fn test_sjt_count() {
+        for n in 2..=6 {
+            let count = sjt((0..n).collect::<Vec<_>>()).into_iter().count();
+            assert_eq!(count, factorial(n));
+        }
+    }
+
+    #[test]
+    fn test_sjt_short() {
+        let perms: Vec<_> = sjt(vec![42]).into_iter().collect();
+        assert_eq!(perms, vec![vec![42]]);
+
+        let perms: Vec<Vec<i32>> = sjt(Vec::new()).into_iter().collect();
+        assert_eq!(perms, vec![Vec::<i32>::new()]);
     }
 
     #[test]

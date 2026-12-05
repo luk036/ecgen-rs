@@ -7,7 +7,9 @@
 //! ## Key Functions
 //!
 //! - [`comb`] - Calculate binomial coefficients
+//! - [`combination`] - Calculate binomial coefficients with const generics
 //! - [`emk_comb_gen`] - Generate all k-combinations of an n-element set
+//! - [`emk`] - Generate all k-combinations of a concrete collection
 //! - [`emk_gen_even`] - Generate combinations with even k
 //! - [`emk_gen_odd`] - Generate combinations with odd k
 //!
@@ -75,6 +77,25 @@ pub const fn comb(n: usize, k: usize) -> usize {
     } else {
         comb_recur(n, k)
     }
+}
+
+/// Calculate the binomial coefficient `C(N, K)` using const generics.
+///
+/// This is the Rust equivalent of the C++ `Combination<N, K>()` template: both
+/// parameters are compile-time constants, so the result is evaluated during
+/// compilation.
+///
+/// # Examples
+///
+/// ```
+/// use ecgen::combin::combination;
+///
+/// const C: usize = combination::<5, 3>();
+/// assert_eq!(C, 10);
+/// ```
+#[inline]
+pub const fn combination<const N: usize, const K: usize>() -> usize {
+    comb(N, K)
 }
 
 /// The `comb` function calculates the number of combinations of `k` elements from a set of `n`
@@ -154,6 +175,52 @@ pub fn emk_comb_gen(n: usize, k: usize) -> GenBoxed<(usize, usize)> {
             for (i, j) in emk_gen_odd(n, k) {
                 co.yield_((i, j)).await;
             }
+        }
+    })
+}
+
+/// Generate all k-combinations of a concrete collection.
+///
+/// This is the Rust equivalent of the C++ `emk(n, k, lst)` template. Starting
+/// from the supplied collection, successive combinations are produced by
+/// applying the revolving-door swaps from [`emk_comb_gen`].
+///
+/// The initial collection is always yielded first. Degenerate requests such as
+/// `k == 0`, `k >= n`, or `n == 0` therefore yield the collection exactly once,
+/// matching the C++ implementation.
+///
+/// Arguments:
+///
+/// * `n`: The size of the abstract set. It must not exceed `lst.len()`.
+/// * `k`: The number of elements in each combination.
+/// * `lst`: The collection whose elements are permuted.
+///
+/// # Examples
+///
+/// ```
+/// use ecgen::combin::emk;
+///
+/// let items = vec!['A', 'B', 'C', 'D'];
+/// let combinations: Vec<_> = emk(4, 2, items).into_iter().collect();
+///
+/// assert_eq!(combinations.len(), 6);
+/// assert_eq!(combinations[0], vec!['A', 'B', 'C', 'D']);
+/// ```
+///
+/// # Panics
+///
+/// Panics if `n` is greater than the length of `lst`.
+pub fn emk<T, C>(n: usize, k: usize, lst: C) -> GenBoxed<Vec<T>>
+where
+    T: Clone + Send + 'static,
+    C: Into<Vec<T>>,
+{
+    let mut lst = lst.into();
+    Gen::new_boxed(|co| async move {
+        co.yield_(lst.clone()).await;
+        for (i, j) in emk_comb_gen(n, k) {
+            lst.swap(i, j);
+            co.yield_(lst.clone()).await;
         }
     })
 }
@@ -408,5 +475,47 @@ mod tests {
             cnt += 1;
         }
         assert_eq!(cnt, comb(15, 6));
+    }
+
+    #[test]
+    fn test_combination_const_generic() {
+        const C: usize = combination::<5, 3>();
+        assert_eq!(C, 10);
+        assert_eq!(combination::<0, 0>(), 1);
+        assert_eq!(combination::<3, 4>(), 1);
+    }
+
+    #[test]
+    fn test_emk_generates_all_combinations() {
+        let items = vec!['A', 'B', 'C', 'D', 'E'];
+        let count = emk(5, 3, items).into_iter().count();
+        assert_eq!(count, combination::<5, 3>());
+    }
+
+    #[test]
+    fn test_emk_k_zero() {
+        let items = vec![1, 2, 3, 4];
+        let combinations: Vec<_> = emk(4, 0, items.clone()).into_iter().collect();
+        assert_eq!(combinations, vec![items]);
+    }
+
+    #[test]
+    fn test_emk_k_greater_than_n() {
+        let items = vec![1, 2, 3];
+        let combinations: Vec<_> = emk(3, 4, items.clone()).into_iter().collect();
+        assert_eq!(combinations, vec![items]);
+    }
+
+    #[test]
+    fn test_emk_k_equals_n() {
+        let items = vec![1, 2, 3];
+        let combinations: Vec<_> = emk(3, 3, items.clone()).into_iter().collect();
+        assert_eq!(combinations, vec![items]);
+    }
+
+    #[test]
+    fn test_emk_empty() {
+        let combinations: Vec<Vec<i32>> = emk(0, 0, Vec::new()).into_iter().collect();
+        assert_eq!(combinations, vec![Vec::<i32>::new()]);
     }
 }

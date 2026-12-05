@@ -112,6 +112,26 @@ const fn stirling2nd_recur(n: usize, k: usize) -> usize {
     a + k * b
 }
 
+/// Compute the Stirling number of the second kind `S(N, K)` using const
+/// generics.
+///
+/// This is the Rust equivalent of the C++ `Stirling2nd<N, K>()` template: both
+/// parameters are compile-time constants, so the result is evaluated during
+/// compilation.
+///
+/// # Examples
+///
+/// ```
+/// use ecgen::set_partition::stirling2nd_n;
+///
+/// const S: usize = stirling2nd_n::<5, 3>();
+/// assert_eq!(S, 25);
+/// ```
+#[inline]
+pub const fn stirling2nd_n<const N: usize, const K: usize>() -> usize {
+    stirling2nd(N, K)
+}
+
 /// The lists S(n,k,0) and S(n,k,1) satisfy the following properties.
 /// 1. Successive RG sequences differ in exactly one position.
 /// 2. first(S(n,k,0)) = first(S(n,k,1)) = 0^{n-k}0123...(k-1)
@@ -573,5 +593,22 @@ mod tests {
             cnt += 1;
         }
         assert_eq!(cnt, stirling2nd(N, K));
+    }
+
+    #[test]
+    fn test_stirling2nd_const_generic() {
+        const S: usize = stirling2nd_n::<5, 3>();
+        assert_eq!(S, 25);
+        assert_eq!(stirling2nd_n::<0, 0>(), 1);
+        assert_eq!(stirling2nd_n::<5, 6>(), 1);
+    }
+
+    #[test]
+    fn test_set_partition_edge_cases() {
+        // k = 1, k = n, k > n, and n = k = 0 produce no moves.
+        for (n, k) in [(5, 1), (5, 5), (5, 6), (0, 0)] {
+            let moves = set_partition_gen(n, k).into_iter().count();
+            assert_eq!(moves, stirling2nd(n, k).saturating_sub(1));
+        }
     }
 }
